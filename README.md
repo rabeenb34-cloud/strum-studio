@@ -1,35 +1,17 @@
-# Strum Studio
+# Strum Studio • Phase 2
 
-Phase 1 of a webcam-controlled acoustic accompaniment instrument. Read [the architecture and test plan](PLAN.md) for the staged implementation.
+Open Strum-Studio-Phase-2.html in current Chrome or Edge. Allow camera access. No microphone or login is required. The file contains the model, WebAssembly, scripts and fonts. Keep hardware acceleration and WebGL enabled.
 
-## Run locally
+Seat yourself far enough away for both palms and fingertips to fit. The view is mirrored. Keep your left palm facing the camera on the left. Lift the illustrated fingers and curl the rest, ignoring the thumb. Hold for about 0.2 seconds. A closed fist clears recognition. Try G (index), C (index and middle), Am (index and pinky) and E (four fingers).
 
-Install Node.js 22 or 24. From the folder containing package.json run
+When the detected chord appears, sweep the tip of your right index across the dashed line on the right, traveling clearly past it. Sweep back for an upstroke. Return outside the line to skip a stroke. A guide selection never triggers audio. If two hands are on one side or fingers overlap recognition can fail. The signs are simplified choices, not measured guitar fingerings. Some combinations can be difficult. Never force a finger position.
 
-```sh
-npm ci
-npm run dev -- --port 3000
-```
+## Build and verify
 
-Open http://localhost:3000 in a modern desktop browser. Camera preview needs localhost or HTTPS and camera permission. No microphone is requested. No images leave your device.
+Use Node 24, Python 3 and npm ci. Run npm run build to create dist/index.html and the standalone HTML one folder above this project. Serve dist with python -m http.server 3000 --directory dist and open http://localhost:3000 if local file policies block webcam access. The unbundled Vite dev page lacks embedded model assets.
 
-## Try it
+Run npm test for chord, pose and crossing rules. With the built server running, node tests/browser.mjs exercises the UI using Chromium on Linux. For node tests/live.mjs, first convert Google's MediaPipe test asset https://storage.googleapis.com/mediapipe-assets/right_hands.jpg with ffmpeg -i right_hands.jpg -pix_fmt yuv420p /tmp/test.y4m. This checks model inference with a still image through simulated video. It cannot verify live playing latency or accuracy.
 
-Choose a major or minor chord. Where available, cycle through Shape to change fingering. Numbers refer to fingers from index to pinky. Repeated numbers indicate a barre. Use the progression arrows to move through the loop manually. Edit the loop and reload to check persistence.
+src/Camera.tsx submits one frame at a time to src/worker.js. MediaPipe Hand Landmarker runs locally in VIDEO mode. The app assigns roles by position. src/engine.ts estimates extension from wrist distance, requires a stable sign, then gates crossings with a dead band and cooldown. src/audio.ts synthesizes plucked strings in standard chord voicings. src/Hand.tsx draws the guide. PLAN.md is the original roadmap. Simplified signs replace the proposed invisible neck.
 
-Select a pattern and start the guide. Arrows are down and up strokes, dashes are rests. Adjust the tempo from 40 to 200 BPM. Click the speaker for silent visual practice. The only sound in this phase is a metronome click. The reference chord is a selection. Hand recognition, calibration, gesture-triggered guitar sound and timing scores are future phases.
-
-## Verify
-
-- Run `npm test` for voicing and fingering consistency tests.
-- Run `npm run build` to type-check and generate dist.
-- While the development server runs on port 3000, run `node tests/browser.mjs` in another terminal. Set CHROME to your Chromium executable if it differs from /usr/bin/chromium. Tests use simulated video, check four viewport widths, exercise the progression editor and rhythm controls and check camera shutdown and denial. Screenshots go to /tmp.
-- For a device check, allow camera access, verify the mirrored preview, stop it and verify the browser camera indicator goes out. Listen for four clicks per bar with the accent on beat one. Automated tests do not measure speaker output or real camera performance.
-
-## Files
-
-- src/main.tsx handles selection, saved progression, help and the local camera lifecycle.
-- src/chords.ts holds six-string voicings and finger numbers.
-- src/Guitar.tsx draws the instrument and diagram using SVG.
-- src/Rhythm.tsx runs the independent visual guide and metronome.
-- src/style.css defines the responsive layout.
+Model from https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task. MediaPipe Tasks Vision by Google, Apache 2.0.

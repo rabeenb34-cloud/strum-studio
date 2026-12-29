@@ -19,7 +19,10 @@ import {
 } from "lucide-react";
 import "@fontsource-variable/manrope";
 import { catalog, roots, shape, title, fingers } from "./chords";
-import { Diagram, Guitar } from "./Guitar";
+import { Diagram } from "./Guitar";
+import { Hand } from "./Hand";
+import { Camera as Live } from "./Camera";
+import { enable } from "./audio";
 import { Rhythm } from "./Rhythm";
 import "./style.css";
 function App() {
@@ -35,10 +38,10 @@ function App() {
   const [stream, setStream] = useState<MediaStream | null>(null),
     [busy, setBusy] = useState(false),
     [error, warn] = useState("");
-  const video = useRef<HTMLVideoElement>(null);
+
   useEffect(() => {
     if (!stream) return;
-    video.current!.srcObject = stream;
+
     const track = stream.getVideoTracks()[0];
     track.onended = () => {
       setStream(null);
@@ -56,12 +59,13 @@ function App() {
       setStream(null);
       return;
     }
+    enable();
     setBusy(true);
     warn("");
     try {
       setStream(
         await navigator.mediaDevices.getUserMedia({
-          video: { width: 640, height: 480 },
+          video: { width: 960, height: 540 },
           audio: false,
         }),
       );
@@ -103,7 +107,7 @@ function App() {
         <aside className="panel">
           <h2>
             <Music2 />
-            Chord library
+            Left-hand signs
           </h2>
           <div className="tabs">
             {["Major", "Minor"].map((label, i) => (
@@ -137,64 +141,48 @@ function App() {
                 className="variant"
                 onClick={() => change((variant + 1) % catalog[key].length)}
               >
-                Shape {variant + 1}/{catalog[key].length}
+                Fingering {variant + 1}/{catalog[key].length}
                 <Repeat2 />
               </button>
             )}
           </div>
-          <Diagram notes={notes} />
-          <div className="instructions">
-            {notes
-              .filter((n) => n.finger)
-              .sort((a, b) => a.finger - b.finger)
-              .map((n) => (
-                <div className="line" key={n.i}>
-                  <b>{n.finger}</b>
-                  {fingers[n.finger]}
-                  <span>
-                    {n.string} · fret {n.fret}
-                  </span>
-                </div>
-              ))}
-          </div>
-          <div className="legend">
-            {[0, -1].map(
-              (f) =>
-                notes.some((n) => n.fret === f) && (
-                  <div key={f}>
-                    {f ? "× Mute" : "○ Open"} &nbsp;{" "}
-                    {notes
-                      .filter((n) => n.fret === f)
-                      .map((n) => n.string)
-                      .join(", ")}
+          <Hand chord={key} />
+          <details>
+            <summary>Guitar fingering</summary>
+            <Diagram notes={notes} />
+            <div className="instructions">
+              {notes
+                .filter((n) => n.finger)
+                .sort((a, b) => a.finger - b.finger)
+                .map((n) => (
+                  <div className="line" key={n.i}>
+                    <b>{n.finger}</b>
+                    {fingers[n.finger]}
+                    <span>
+                      {n.string} · fret {n.fret}
+                    </span>
                   </div>
-                ),
-            )}
-          </div>
+                ))}
+            </div>
+            <div className="legend">
+              {[0, -1].map(
+                (f) =>
+                  notes.some((n) => n.fret === f) && (
+                    <div key={f}>
+                      {f ? "× Mute" : "○ Open"} &nbsp;{" "}
+                      {notes
+                        .filter((n) => n.fret === f)
+                        .map((n) => n.string)
+                        .join(", ")}
+                    </div>
+                  ),
+              )}
+            </div>
+          </details>
         </aside>
         <article>
           <section className="panel stage">
-            <div className="row">
-              <div>
-                <small>REFERENCE CHORD</small>
-                <h1>
-                  {key[0]} <span>{minor ? "Minor" : "Major"}</span>
-                </h1>
-              </div>
-              <div className="badge">
-                <Icon />
-                Standard tuning
-              </div>
-            </div>
-            <Guitar notes={notes} />
-            <div className="status">
-              {stream ? <Camera /> : <CameraOff />}
-              {stream
-                ? "Local preview only · Tracking unavailable"
-                : "Camera off"}
-              <span> E A D G B e </span>
-            </div>
-            {stream && <video autoPlay muted playsInline ref={video} />}
+            <Live stream={stream} start={toggle} busy={busy} />
             {error && (
               <div className="error" role="alert">
                 {error}
@@ -254,7 +242,7 @@ function App() {
         <footer>
           <LockKeyhole />
           Camera stays on this device
-          <span>Phase 1 · Reference & rhythm practice</span>
+          <span>Phase 2 · Air strumming</span>
         </footer>
       </main>
       <dialog ref={guide}>
@@ -265,22 +253,24 @@ function App() {
           </button>
         </div>
         <p>
-          Pick a chord. Read the diagram from low E on the left to high e on the
-          right. On the guitar, low E is at the top. A repeated finger number
-          means a barre across strings.
+          Allow the camera. Sit back with both hands visible, in even light. The
+          preview is mirrored. Keep each hand on its own side.
         </p>
         <p>
-          Use the progression arrows to change references. Edit saves a loop of
-          up to eight chords in this browser.
+          Face your left palm toward the camera. Raise the gold fingers and fold
+          the others. Your thumb is free. Hold briefly until the detected chord
+          appears above the video. Your fist clears the chord.
         </p>
         <p>
-          Start the rhythm guide and follow ↓ down, ↑ up and – rest. Each column
-          lasts half a beat. Mute the click for a visual guide.
+          Move your right index fingertip from clearly above to below the teal
+          line, or back up. Each crossing plays one synthesized chord. Return
+          outside the line for repeated downstrokes.
         </p>
         <p>
-          Start camera to check your framing. Keep both hands visible, with your
-          fretting hand on the left of the mirrored preview. This version has no
-          hand detection or guitar audio yet.
+          The library and progression only change the guide. Try G with your
+          index, C with two fingers and D with three. The model tracks hands,
+          not actual fret contact. Tight curls and overlapping fingers can
+          confuse it.
         </p>
       </dialog>
       <dialog ref={editor}>

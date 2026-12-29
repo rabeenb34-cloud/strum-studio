@@ -13,7 +13,7 @@ try {
   p.on("pageerror", (e) => errors.push(e));
   await p.goto("http://localhost:3000");
   const click = (name) => p.getByRole("button", { name, exact: true }).click();
-  await p.waitForSelector(".guitar");
+  await p.waitForSelector(".pose");
   await p.evaluate(() => document.fonts.ready);
   for (const width of [1280, 820, 390, 340]) {
     await p.setViewportSize({ width, height: 850 });
@@ -25,8 +25,8 @@ try {
   }
   await click("Minor");
   await p.locator("aside").getByText("Em", { exact: true }).click();
-  assert.equal(await p.locator("h1").textContent(), "E Minor");
-  await click("Shape 1/2");
+  assert.equal(await p.locator("aside .row strong").textContent(), "E Minor");
+  await click("Fingering 1/2");
   await click("Edit");
   await click("Add chord");
   await click("Save loop");
@@ -34,7 +34,7 @@ try {
   await p.waitForSelector(".steps");
   assert.equal(await p.locator(".steps button").count(), 7);
   await click("Next chord");
-  assert.equal(await p.locator("h1").textContent(), "D Major");
+  assert.equal(await p.locator("aside .row strong").textContent(), "D Major");
   await click("Faster");
   await click("Start guide");
   await p.waitForSelector(".now:nth-child(2)");
