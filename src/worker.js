@@ -3,8 +3,9 @@ let tracker;
 self.onmessage = async ({ data }) => {
   try {
     if (data.model) {
+      self.Module = { wasmBinary: data.wasm };
       tracker = await HandLandmarker.createFromOptions(
-        { wasmLoaderPath: data.js, wasmBinaryPath: data.wasm },
+        { wasmLoaderPath: "", wasmBinaryPath: "" },
         {
           baseOptions: { modelAssetBuffer: data.model },
           runningMode: "VIDEO",

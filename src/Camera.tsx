@@ -1,3 +1,4 @@
+import { HandLandmarker } from "@mediapipe/tasks-vision";
 import { useEffect, useRef, useState } from "react";
 import { Camera as Lens } from "lucide-react";
 import { decode, Player, type Point } from "./engine";
@@ -39,53 +40,122 @@ export function Camera({
     status("Loading local hand tracker…");
     set("");
     log("");
-    const urls: string[] = [];
-    function url(id: string, type = "text/javascript") {
-      const s = URL.createObjectURL(new Blob([bytes(id)], { type }));
-      urls.push(s);
-      return s;
-    }
-    const w = new Worker(url("worker")),
-      player = new Player();
+    const player = new Player();
     let stopped = false,
-      request = 0;
-    function fail(e: unknown) {
-      console.error(e);
-      status("Tracking failed · Try current Chrome or Edge");
+      request = 0,
+      w: Worker | undefined,
+      tracker: HandLandmarker | undefined,
+      backup = false,
+      timeout = 0,
+      workerUrl = "";
+    function finishError(e: unknown) {
+      if (stopped) return;
       stopped = true;
+      clearTimeout(timeout);
       set("");
+      const gl = document.createElement("canvas").getContext("webgl2");
+      status(
+        !gl
+          ? "WebGL 2 unavailable. Enable graphics acceleration in browser settings and restart the browser."
+          : "Tracker error · " +
+              String(e).slice(0, 200) +
+              " · Stop camera and retry.",
+      );
     }
-    w.onerror = fail;
-    w.postMessage({
-      model: bytes("model"),
-      js: url("js"),
-      wasm: url("wasm", "application/wasm"),
-    });
+    async function fallback(reason: unknown) {
+      if (stopped || backup) return;
+      console.warn("Switching to in-page tracking", reason);
+      backup = true;
+      w?.terminate();
+      w = undefined;
+      clearTimeout(timeout);
+      status("Starting compatibility mode…");
+      try {
+        const script = document.createElement("script");
+        script.text = new TextDecoder().decode(bytes("js"));
+        document.head.append(script);
+        script.remove();
+        Object.assign(window, { Module: { wasmBinary: bytes("wasm") } });
+        const model = await HandLandmarker.createFromOptions(
+          { wasmLoaderPath: "", wasmBinaryPath: "" },
+          {
+            baseOptions: { modelAssetBuffer: bytes("model"), delegate: "CPU" },
+            canvas: document.createElement("canvas"),
+            runningMode: "VIDEO",
+            numHands: 2,
+            minHandDetectionConfidence: 0.55,
+            minTrackingConfidence: 0.5,
+          },
+        );
+        if (stopped) {
+          model.close();
+          return;
+        }
+        tracker = model;
+        next();
+      } catch (e) {
+        finishError(e);
+      }
+    }
     function next() {
       if (stopped) return;
-      request = v.requestVideoFrameCallback(async (t) => {
+      const process = async (t: number) => {
+        if (stopped) return;
         try {
-          const frame = await createImageBitmap(v);
-          if (stopped) {
-            frame.close();
+          if (v.readyState < 2) {
+            next();
             return;
           }
-          w.postMessage({ frame, t }, [frame]);
+          if (tracker) {
+            const result = tracker.detectForVideo(v, t);
+            draw(result.landmarks, t);
+          } else if (w) {
+            const frame = await createImageBitmap(v);
+            if (stopped || !w) {
+              frame.close();
+              return;
+            }
+            w.postMessage({ frame, t }, [frame]);
+          }
         } catch (e) {
-          if (!stopped) fail(e);
+          if (backup) finishError(e);
+          else void fallback(e);
         }
-      });
+      };
+      request = v.requestVideoFrameCallback
+        ? v.requestVideoFrameCallback(process)
+        : requestAnimationFrame(process);
     }
-    w.onmessage = ({ data }) => {
-      if (data.error) return fail(data.error);
-      if (data.ready) {
-        status("Show both hands");
-        next();
-        return;
-      }
+    try {
+      workerUrl = URL.createObjectURL(
+        new Blob([bytes("js"), "\n", bytes("worker")], {
+          type: "text/javascript",
+        }),
+      );
+      w = new Worker(workerUrl);
+      w.onerror = (e) => void fallback(e.message);
+      timeout = window.setTimeout(() => fallback("Startup timed out"), 12000);
+      w.onmessage = ({ data }) => {
+        if (stopped || backup) return;
+        if (data.error) return void fallback(data.error);
+        if (data.ready) {
+          clearTimeout(timeout);
+          status("Show both hands");
+          next();
+          return;
+        }
+        draw(data.hands, data.t);
+      };
+      const model = bytes("model"),
+        wasm = bytes("wasm");
+      w.postMessage({ model, wasm }, [model.buffer, wasm.buffer]);
+    } catch (e) {
+      void fallback(e);
+    }
+    function draw(hands: Point[][], t: number) {
       const W = (c.width = v.videoWidth),
         H = (c.height = v.videoHeight);
-      const hands: Point[][] = data.hands;
+
       const left = hands.filter((p) => p[9].x > 0.51),
         right = hands.filter((p) => p[9].x < 0.49);
       const l = left.length === 1 ? left[0] : null,
@@ -113,17 +183,18 @@ export function Camera({
           g.stroke();
         }
       }
-      const valid = performance.now() - data.t < 300 && !document.hidden;
+      const valid = performance.now() - t < 300 && !document.hidden;
       const result = player.frame(
         valid && l ? decode(l) : "",
         valid && r && r[8].x < 0.47 && r[8].x > 0.03 ? r[8].y : undefined,
-        data.t,
+        t,
       );
       set(result.chord);
       status(
         (l ? "Left ✓" : "Show left") +
           "   ·   " +
-          (r ? "Right ✓" : "Show right"),
+          (r ? "Right ✓" : "Show right") +
+          (backup ? " · Compatibility mode" : ""),
       );
       if (result.dir) {
         strum(result.chord, result.dir);
@@ -135,12 +206,15 @@ export function Camera({
         );
       }
       next();
-    };
+    }
     return () => {
       stopped = true;
-      v.cancelVideoFrameCallback(request);
-      w.terminate();
-      urls.forEach((s) => URL.revokeObjectURL(s));
+      clearTimeout(timeout);
+      if (v.cancelVideoFrameCallback) v.cancelVideoFrameCallback(request);
+      else cancelAnimationFrame(request);
+      w?.terminate();
+      tracker?.close();
+      if (workerUrl) URL.revokeObjectURL(workerUrl);
     };
   }, [stream]);
   return stream ? (

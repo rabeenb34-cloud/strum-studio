@@ -10,9 +10,18 @@ const b = await chromium.launch({
 });
 try {
   const p = await b.newPage({});
+  if (process.env.FALLBACK)
+    await p.addInitScript(() => {
+      window.Worker = class {
+        constructor() {
+          throw new Error("Simulated worker failure");
+        }
+      };
+    });
   p.on("console", (m) => console.log(m.text().slice(0, 220)));
   p.on("pageerror", console.error);
   await p.goto("http://localhost:3000/");
+  await p.context().setOffline(true);
   await p.getByRole("button", { name: "Start camera" }).click();
   await p.waitForFunction(() =>
     document.querySelector(".readout")?.innerText.includes("Right ✓"),

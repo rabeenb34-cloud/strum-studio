@@ -1,6 +1,6 @@
 # Strum Studio • Phase 2
 
-Open Strum-Studio-Phase-2.html in current Chrome or Edge. Allow camera access. No microphone or login is required. The file contains the model, WebAssembly, scripts and fonts. Keep hardware acceleration and WebGL enabled.
+Open Strum-Studio-2.1.html in current Chrome or Edge. Allow camera access. No microphone or login is required. The file contains the model, WebAssembly, scripts and fonts. Keep hardware acceleration and WebGL enabled.
 
 Seat yourself far enough away for both palms and fingertips to fit. The view is mirrored. Keep your left palm facing the camera on the left. Lift the illustrated fingers and curl the rest, ignoring the thumb. Hold for about 0.2 seconds. A closed fist clears recognition. Try G (index), C (index and middle), Am (index and pinky) and E (four fingers).
 
