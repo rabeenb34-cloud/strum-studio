@@ -2,7 +2,7 @@ import { HandLandmarker } from "@mediapipe/tasks-vision";
 import { useEffect, useRef, useState } from "react";
 import { Camera as Lens } from "lucide-react";
 import { decode, Player, type Point } from "./engine";
-import { strum } from "./audio";
+import { enable, soundReady, setVolume, strum } from "./audio";
 function bytes(id: string) {
   const s = atob(document.getElementById(id)!.textContent!);
   const a = new Uint8Array(s.length);
@@ -31,6 +31,45 @@ export function Camera({
   const [msg, status] = useState(""),
     [chord, set] = useState(""),
     [history, log] = useState("");
+  const [tip, hint] = useState(""),
+    [level, adjust] = useState(75),
+    [notice, notify] = useState("");
+  const controls = (
+    <div className="sound">
+      <button
+        onClick={async () => {
+          try {
+            await enable();
+            if (!level) {
+              adjust(75);
+              setVolume(0.75);
+            }
+            strum("G", "↓");
+            notify("G major · Sound check");
+          } catch {
+            notify("Allow sound in your browser and try again");
+          }
+        }}
+      >
+        Test sound
+      </button>
+      <label>
+        Volume{" "}
+        <input
+          type="range"
+          min="0"
+          max="100"
+          value={level}
+          onChange={(e) => {
+            adjust(+e.target.value);
+            setVolume(+e.target.value / 100);
+          }}
+        />{" "}
+        {level}%
+      </label>
+      {notice && <small role="status">{notice}</small>}
+    </div>
+  );
   useEffect(() => {
     if (!stream) return;
     const v = video.current!,
@@ -39,6 +78,8 @@ export function Camera({
     v.srcObject = stream;
     status("Loading local hand tracker…");
     set("");
+    hint("");
+    notify("");
     log("");
     const player = new Player();
     let stopped = false,
@@ -160,6 +201,9 @@ export function Camera({
         right = hands.filter((p) => p[9].x < 0.49);
       const l = left.length === 1 ? left[0] : null,
         r = right.length === 1 ? right[0] : null;
+      g.fillStyle =
+        performance.now() - player.hit < 210 ? "#ffbd7099" : "#25dfc440";
+      g.fillRect(W * 0.53, H * 0.55, W * 0.44, H * 0.1);
       g.lineWidth = W / 320;
       g.strokeStyle = "#76e4d4";
       g.setLineDash([9, 7]);
@@ -183,6 +227,14 @@ export function Camera({
           g.stroke();
         }
       }
+      if (r) {
+        g.beginPath();
+        g.arc((1 - r[8].x) * W, r[8].y * H, W / 64, 0, 7);
+        g.fillStyle = "#76e4d4";
+        g.fill();
+        g.strokeStyle = "#12342d";
+        g.stroke();
+      }
       const valid = performance.now() - t < 300 && !document.hidden;
       const result = player.frame(
         valid && l ? decode(l) : "",
@@ -190,6 +242,24 @@ export function Camera({
         t,
       );
       set(result.chord);
+      hint(
+        !soundReady()
+          ? "Click Test sound to enable audio"
+          : !valid
+            ? "Waiting for a fresh camera frame"
+            : !result.chord
+              ? "Raise only your left index finger and hold for G"
+              : !r
+                ? "Show your right hand"
+                : r[8].x >= 0.47 || r[8].x <= 0.03
+                  ? "Move the dot over the right side"
+                  : player.side === -1
+                    ? "↓ Sweep the dot below the teal band"
+                    : player.side === 1
+                      ? "↑ Sweep the dot above the teal band"
+                      : "Move the dot above the band to start",
+      );
+
       status(
         (l ? "Left ✓" : "Show left") +
           "   ·   " +
@@ -197,6 +267,7 @@ export function Camera({
           (backup ? " · Compatibility mode" : ""),
       );
       if (result.dir) {
+        notify("");
         strum(result.chord, result.dir);
         log((old) =>
           (old + " " + result.chord + result.dir)
@@ -228,10 +299,10 @@ export function Camera({
         <canvas ref={canvas} />
       </div>
       <div className="readout">
-        <span>Left · Sign</span>
+        <span>{level ? tip : "Volume is muted"}</span>
         <b>{history}</b>
-        <span>Right · Strum ↕</span>
       </div>
+      {controls}
     </>
   ) : (
     <div className="welcome">
@@ -241,11 +312,12 @@ export function Camera({
       <h1>Play with your hands</h1>
       <p>
         Frame your face and both hands. Hold a sign on the left, then sweep your
-        right index finger across the teal line.
+        right index finger across the entire teal band.
       </p>
       <button className="primary" disabled={busy} onClick={start}>
         {busy ? "Connecting…" : "Enable camera"}
       </button>
+      {controls}
       <small>On-device tracking · No recording</small>
     </div>
   );

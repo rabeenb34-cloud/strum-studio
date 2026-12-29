@@ -242,7 +242,7 @@ function App() {
         <footer>
           <LockKeyhole />
           Camera stays on this device
-          <span>Phase 2 · Air strumming</span>
+          <span>Strum Studio · Air strumming</span>
         </footer>
       </main>
       <dialog ref={guide}>
@@ -263,8 +263,8 @@ function App() {
         </p>
         <p>
           Move your right index fingertip from clearly above to below the teal
-          line, or back up. Each crossing plays one synthesized chord. Return
-          outside the line for repeated downstrokes.
+          band, or back up. Each crossing plays one synthesized chord. Return
+          outside the band for repeated downstrokes.
         </p>
         <p>
           The library and progression only change the guide. Try G with your

@@ -579,3 +579,9 @@ summary {
     min-height: 0;
   }
 }
+.sound,.sound label{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;font-size:13px}
+.sound input{accent-color:#ffbc6e;width:105px}
+.sound button{height:34px;color:#ffbc6e}
+.welcome .sound{margin-top:16px}
+.sound small{margin:0}
+.readout b{letter-spacing:1px}
